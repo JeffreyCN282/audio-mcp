@@ -5,6 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/audio-mcp)](https://pypi.org/project/audio-mcp/)
 [![CI](https://github.com/mshark1/audio-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mshark1/audio-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mshark1/audio-mcp/blob/main/LICENSE)
+[![audio-mcp on Glama](https://glama.ai/mcp/servers/mshark1/audio-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mshark1/audio-mcp)
 
 **Let Claude, Cursor and other AI agents analyze, check and fix audio files.** Most language models can't listen to a
 WAV or MP3. This [MCP](https://modelcontextprotocol.io) server gives them what they *can* reason about: loudness and
@@ -137,6 +138,9 @@ Then use `audio-mcp` as the command, for example `claude mcp add audio -- audio-
 installing anything permanently, use `uvx --from "audio-mcp[speech]" audio-mcp`.
 
 Needs Python 3.10 or newer. Core dependencies: numpy, scipy, soundfile, matplotlib and the MCP SDK.
+
+To browse the tools and see the server's quality score before installing, visit its
+[Glama listing](https://glama.ai/mcp/servers/mshark1/audio-mcp).
 
 ### Restricting file access
 
