@@ -1,24 +1,70 @@
-# audio-mcp
+# audio-mcp: an audio analysis MCP server for AI agents
 
 <!-- mcp-name: io.github.mshark1/audio-mcp -->
 
-**Audio perception for AI agents.** Language models can't hear. This [MCP](https://modelcontextprotocol.io) server
-turns sound into things they *can* reason about: measurements, plain-language problem reports, spectrogram images,
-note lists, event timelines, transcripts and before/after diffs. It can also edit and synthesize audio, so an agent
-can work in a loop: **make or fix a sound → measure it → look at it → verify the change.**
+[![PyPI](https://img.shields.io/pypi/v/audio-mcp)](https://pypi.org/project/audio-mcp/)
+[![CI](https://github.com/mshark1/audio-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mshark1/audio-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mshark1/audio-mcp/blob/main/LICENSE)
 
-Everything runs locally. No GPU, no API keys. Core dependencies: numpy, scipy, soundfile, matplotlib.
+**Let Claude, Cursor and other AI agents analyze, check and fix audio files.** Most language models can't listen to a
+WAV or MP3. This [MCP](https://modelcontextprotocol.io) server gives them what they *can* reason about: loudness and
+peak measurements, plain-language problem reports, spectrogram images, note lists, event timelines and transcripts.
+It can also edit and synthesize audio, so an agent can **measure a sound → fix it → verify the change.**
 
-Real output (JSON abbreviated) from the bundled demo, `scripts/demo.py`:
+Audio is processed on your machine. No GPU, no API keys.
+
+## Quick start
+
+With [uv](https://docs.astral.sh/uv/) installed, add it to **Claude Code**:
+
+```bash
+claude mcp add audio -- uvx audio-mcp
+```
+
+Or to **Claude Desktop, Cursor and other MCP clients** (JSON config):
+
+```json
+{
+  "mcpServers": {
+    "audio": { "command": "uvx", "args": ["audio-mcp"] }
+  }
+}
+```
+
+Then ask for what you need:
+
+- *"Why does interview.wav sound bad? Clean it up for Apple Podcasts."*
+- *"Check every sound effect in ./sfx for clipping, clicks and uneven loudness."*
+- *"Audit the audio in my Godot project."*
+- *"Design a short UI confirm sound and check that it isn't harsh."*
+
+[Other ways to install](#other-ways-to-install), including pip and speech-to-text.
+
+## Example: fixing a noisy voice recording
+
+A synthetic voice with mains hum and hiss added, before and after one `audio_process` call
+(high-pass, 180 Hz notch, denoise, trim, normalize to -16 LUFS):
+
+![Spectrograms of a voice recording before and after cleanup: the bright 60 Hz and 180 Hz hum bands are greatly reduced and the speech stands out from the background](https://raw.githubusercontent.com/mshark1/audio-mcp/main/docs/voice-before-after.png)
+
+| `audio_analyze` reports | Before | After |
+|---|---|---|
+| Loudness | -32.2 LUFS | -16.1 LUFS |
+| True peak | -11.8 dBTP | -1.0 dBTP |
+| Noise floor | -33.4 dBFS | -45.0 dBFS, even though the file is 16 dB louder |
+| Mains hum | Warning: 60 and 180 Hz, with the EQ settings to fix it | Not flagged |
+
+The agent doesn't have to guess how to remove the hum, because the report says how:
 
 ```
-> audio_analyze voice_raw.wav          # speech recorded with mains hum and hiss
-  levels: lufs_integrated -32.16, true_peak_dbtp -11.76, clipped_samples 0
-  issues: [warning] Mains hum at 60 Hz (peaks at 60, 180 Hz). Fix: notch each with
-                    {"op":"eq","hz":60,"db":-30,"q":30}, {"op":"eq","hz":180,"db":-30,"q":30};
-                    for voice, highpass at ~80-100 Hz also removes the fundamental.
-          [info]    Noise floor around -33.4 dBFS in the quietest parts; hiss or background noise may be audible.
+[warning] Mains hum at 60 Hz (peaks at 60, 180 Hz). Fix: notch each with
+          {"op":"eq","hz":60,"db":-30,"q":30}, {"op":"eq","hz":180,"db":-30,"q":30};
+          for voice, highpass at ~80-100 Hz also removes the fundamental.
+```
 
+It can also describe sounds and transcribe melodies:
+
+```
 > audio_events sfx.wav                 # a zap, a noise hit, another hit, a rising chirp
   0.09-0.36s | -4dB  | tonal | balanced          | glide G#6->B3 (-33st) | sharp attack
   0.59-0.69s | -16dB | noisy | very bright/harsh | sharp attack
@@ -27,6 +73,16 @@ Real output (JSON abbreviated) from the bundled demo, `scripts/demo.py`:
 > audio_melody melody.wav              # "Mary Had a Little Lamb", transcribed blind
   E4(0.23) D4(0.24) C4(0.23) D4(0.24) E4(0.25) E4(0.25) E4(0.5) D4(0.24) D4(0.26) D4(0.49) E4(0.25) G4(0.26) G4(0.47)
 ```
+
+## What you can use it for
+
+- **Podcasts, voice and audiobooks:** find hum, hiss and clipping, then check a file against the Apple Podcasts,
+  Spotify, YouTube, EBU R 128, ATSC A/85 or ACX spec. See [Delivery checks](#delivery-checks).
+- **Game audio:** even out loudness across a folder of sound effects, find clicks and bad loop seams, and audit a
+  whole Godot 4 project. See [Game projects](#game-projects-godot-4).
+- **Sound design:** synthesize effects from a description, look at the spectrogram and compare versions.
+- **Audio code and pipelines:** let a coding agent verify the audio its code produces, including whether two files
+  are identical, differ only in gain or really changed.
 
 ## Tools
 
@@ -70,35 +126,17 @@ loudness within each category (short sounds by their loudest moment, music by in
 outliers with fixes you can run directly. It also scans scenes and scripts for broken, wrongly cased or unused
 `res://` audio references. It never modifies the project.
 
-## Install
+## Other ways to install
 
 ```bash
 pip install audio-mcp              # or: uv tool install audio-mcp
 pip install "audio-mcp[speech]"    # adds audio_transcribe (faster-whisper; downloads a ~145 MB model on first use)
 ```
 
-## Connect it to your MCP client
+Then use `audio-mcp` as the command, for example `claude mcp add audio -- audio-mcp`. To get speech to text without
+installing anything permanently, use `uvx --from "audio-mcp[speech]" audio-mcp`.
 
-**Claude Code**
-
-```bash
-claude mcp add audio -- uvx audio-mcp
-# or, if installed with pip:
-claude mcp add audio -- audio-mcp
-```
-
-**Claude Desktop, Cursor, and other clients** (JSON config):
-
-```json
-{
-  "mcpServers": {
-    "audio": { "command": "uvx", "args": ["audio-mcp"] }
-  }
-}
-```
-
-Then ask things like *"check the sound effects in ./sfx for problems"*, *"clean up interview.wav for a podcast"*
-or *"design a short UI confirm sound and check it isn't harsh"*.
+Needs Python 3.10 or newer. Core dependencies: numpy, scipy, soundfile, matplotlib and the MCP SDK.
 
 ### Restricting file access
 
@@ -161,10 +199,10 @@ this project.
 
 ## Contributing
 
-Improvements from people and AI agents are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); AI coding agents
-should also read [AGENTS.md](AGENTS.md). The bar for a feature is that it does one thing well, with a test against
+Improvements from people and AI agents are welcome. See [CONTRIBUTING.md](https://github.com/mshark1/audio-mcp/blob/main/CONTRIBUTING.md); AI coding agents
+should also read [AGENTS.md](https://github.com/mshark1/audio-mcp/blob/main/AGENTS.md). The bar for a feature is that it does one thing well, with a test against
 known ground truth.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/mshark1/audio-mcp/blob/main/LICENSE)
