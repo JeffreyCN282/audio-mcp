@@ -80,6 +80,17 @@ def test_out_of_phase_stereo(tmp_path):
     assert "out of phase" in issue_text(rep)
 
 
+def test_silence_includes_partial_final_frame(tmp_path):
+    # Exactly 100 ms of silence, then 5 ms of signal at 16 kHz.
+    x = np.r_[np.zeros(1600), np.full(80, 0.25)]
+    path = write(tmp_path / "tail.wav", x, sr=16000)
+    stats = server.audio_analyze(path, pitch=False, rhythm=False)["silence"]
+    assert not stats.get("all_silent")
+    assert stats["leading_s"] == 0.1
+    assert stats["trailing_s"] == 0
+    assert stats["silent_fraction"] == pytest.approx(100 / 105, abs=0.001)
+
+
 def test_silence_and_edges(tmp_path):
     x = np.concatenate([np.zeros(SR), sine(500, 1.0, 0.5), np.zeros(SR // 2)])
     rep = server.audio_analyze(write(tmp_path / "pad.wav", x), pitch=False, rhythm=False)
